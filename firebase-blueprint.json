@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace user preferences and cloud storage settings.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in the workspace.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "storagePreference": {
+          "type": "string",
+          "description": "Cloud retention mode for processed documents.",
+          "enum": ["cloud_auto", "cloud_manual", "session_only"]
+        },
+        "defaultExportFormat": {
+          "type": "string",
+          "description": "Preferred export format.",
+          "enum": ["json", "csv", "sql"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "storagePreference", "defaultExportFormat", "createdAt", "updatedAt"]
+    },
+    "ExtractedDocument": {
+      "title": "ExtractedDocument",
+      "description": "Structured extraction record produced from a multi-page PDF or scanned document image.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique document record ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the document owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original filename of the processed document.",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of the source file.",
+          "enum": ["application/pdf", "image/png", "image/jpeg", "image/webp", "image/tiff"]
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Byte size of the source document."
+        },
+        "fileSha256": {
+          "type": "string",
+          "description": "SHA-256 hex digest of the uploaded file.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Total pages detected in the document."
+        },
+        "schemaPreset": {
+          "type": "string",
+          "description": "Schema preset or template name used during extraction.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "documentType": {
+          "type": "string",
+          "description": "Detected or assigned document category.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ocrUsed": {
+          "type": "boolean",
+          "description": "Whether OCR vision processing was applied."
+        },
+        "status": {
+          "type": "string",
+          "description": "Review workflow status of the extracted document.",
+          "enum": ["processed", "reviewed", "archived"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Concise summary of the extracted document.",
+          "maxLength": 2000
+        },
+        "fields": {
+          "type": "array",
+          "description": "Extracted key-value structured fields."
+        },
+        "tables": {
+          "type": "array",
+          "description": "Extracted structured tables with row objects."
+        },
+        "ocrPages": {
+          "type": "array",
+          "description": "Per-page OCR transcript blocks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "fileName",
+        "mimeType",
+        "fileSizeBytes",
+        "fileSha256",
+        "pageCount",
+        "schemaPreset",
+        "documentType",
+        "ocrUsed",
+        "status",
+        "summary",
+        "fields",
+        "tables",
+        "ocrPages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExtractionSchema": {
+      "title": "ExtractionSchema",
+      "description": "Reusable custom target database schema template for structured extraction.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique schema template ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the template owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable template name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the target extraction use case.",
+          "maxLength": 500
+        },
+        "targetTableName": {
+          "type": "string",
+          "description": "SQL or collection table name for database export.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+        },
+        "fields": {
+          "type": "array",
+          "description": "Ordered list of schema field definitions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "name", "description", "targetTableName", "fields", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User workspace profile and cloud storage preferences, isolated by userId."
+    },
+    "/users/{userId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/ExtractedDocument" },
+      "description": "Cloud-stored extracted document payloads owned by the user."
+    },
+    "/users/{userId}/schemas/{schemaId}": {
+      "schema": { "$ref": "#/entities/ExtractionSchema" },
+      "description": "Custom database extraction schema templates owned by the user."
+    }
+  }
+}

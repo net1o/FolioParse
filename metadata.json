@@ -1,0 +1,6 @@
+{
+  "name": "FolioParse",
+  "description": "Multi-page PDF, scanned OCR, and structured table extractor exporting database-ready JSON and CSV with secure cloud document storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

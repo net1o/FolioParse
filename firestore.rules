@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'storagePreference',
+        'defaultExportFormat',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'storagePreference',
+        'defaultExportFormat',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+      data.storagePreference is string && data.storagePreference in ['cloud_auto', 'cloud_manual', 'session_only'] &&
+      data.defaultExportFormat is string && data.defaultExportFormat in ['json', 'csv', 'sql'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidExtractedDocument(data, userId, documentId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'fileName',
+        'mimeType',
+        'fileSizeBytes',
+        'fileSha256',
+        'pageCount',
+        'schemaPreset',
+        'documentType',
+        'ocrUsed',
+        'status',
+        'summary',
+        'fields',
+        'tables',
+        'ocrPages',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'fileName',
+        'mimeType',
+        'fileSizeBytes',
+        'fileSha256',
+        'pageCount',
+        'schemaPreset',
+        'documentType',
+        'ocrUsed',
+        'status',
+        'summary',
+        'fields',
+        'tables',
+        'ocrPages',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.id is string && data.id == documentId && isValidId(data.id) &&
+      data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+      data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255 &&
+      data.mimeType is string && data.mimeType in ['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/tiff'] &&
+      data.fileSizeBytes is int && data.fileSizeBytes >= 1 && data.fileSizeBytes <= 52428800 &&
+      data.fileSha256 is string && data.fileSha256.size() == 64 && data.fileSha256.matches('^[a-f0-9]{64}$') &&
+      data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 500 &&
+      data.schemaPreset is string && data.schemaPreset.size() >= 1 && data.schemaPreset.size() <= 64 &&
+      data.documentType is string && data.documentType.size() >= 1 && data.documentType.size() <= 80 &&
+      data.ocrUsed is bool &&
+      data.status is string && data.status in ['processed', 'reviewed', 'archived'] &&
+      data.summary is string && data.summary.size() <= 2000 &&
+      data.fields is list && data.fields.size() <= 150 && (data.fields.size() == 0 || data.fields[0] is map) &&
+      data.tables is list && data.tables.size() <= 30 && (data.tables.size() == 0 || data.tables[0] is map) &&
+      data.ocrPages is list && data.ocrPages.size() <= 50 && (data.ocrPages.size() == 0 || data.ocrPages[0] is map) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidExtractionSchema(data, userId, schemaId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'name',
+        'description',
+        'targetTableName',
+        'fields',
+        'createdAt',
+        'updatedAt'
+      ]) && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'name',
+        'description',
+        'targetTableName',
+        'fields',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.id is string && data.id == schemaId && isValidId(data.id) &&
+      data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid && isValidId(data.ownerId) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+      data.description is string && data.description.size() <= 500 &&
+      data.targetTableName is string && data.targetTableName.size() >= 1 && data.targetTableName.size() <= 64 && data.targetTableName.matches('^[a-zA-Z_][a-zA-Z0-9_]*$') &&
+      data.fields is list && data.fields.size() >= 1 && data.fields.size() <= 50 && data.fields[0] is map &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'storagePreference', 'defaultExportFormat', 'updatedAt']);
+      allow delete: if false;
+
+      match /documents/{documentId} {
+        allow get: if isValidId(userId) && isValidId(documentId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(documentId) && isOwner(userId) &&
+          isValidExtractedDocument(incoming(), userId, documentId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) && isValidId(documentId) && isOwner(userId) &&
+          isValidExtractedDocument(incoming(), userId, documentId) &&
+          existing().status != 'archived' &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().fileSha256 == existing().fileSha256 &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['fields', 'tables', 'summary', 'documentType', 'status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(documentId) && isOwner(userId);
+      }
+
+      match /schemas/{schemaId} {
+        allow get: if isValidId(userId) && isValidId(schemaId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(schemaId) && isOwner(userId) &&
+          isValidExtractionSchema(incoming(), userId, schemaId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) && isValidId(schemaId) && isOwner(userId) &&
+          isValidExtractionSchema(incoming(), userId, schemaId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'targetTableName', 'fields', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(schemaId) && isOwner(userId);
+      }
+    }
+  }
+}
